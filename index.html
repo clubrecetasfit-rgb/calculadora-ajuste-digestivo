@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora: Mi Primer Ajuste Digestivo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .matrix-bg {
+            background-image: radial-gradient(#8b5cf6 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-position: 0 0;
+            opacity: 0.05;
+        }
+
+        /* Custom Slider tipo iOS */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 32px;
+            width: 32px;
+            border-radius: 50%;
+            background: #7c3aed;
+            cursor: pointer;
+            margin-top: -12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 4px solid white;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:active {
+            transform: scale(1.1);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #ede9fe;
+            border-radius: 4px;
+        }
+        
+        /* Ocultar scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Efecto radar calculando */
+        .radar-spin {
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-transparent w-full h-auto p-2 sm:p-4 font-sans text-slate-900">
+    
+    <div id="root" class="w-full max-w-md mx-auto relative z-10"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const CalculatorIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16.01" y2="14"></line><line x1="16" y1="18" x2="16.01" y2="18"></line><line x1="8" y1="10" x2="8.01" y2="10"></line><line x1="12" y1="10" x2="12.01" y2="10"></line><line x1="16" y1="10" x2="16.01" y2="10"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="8" y1="18" x2="8.01" y2="18"></line><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>;
+        const ArrowRightIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>;
+        const CheckIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>;
+        const TargetIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>;
+
+        const profiles = {
+            CENA: { id: "CENA", title: "Ajustar la Cena", desc: "Tu sistema no está descansando de noche. Tu prioridad no es quitar el pan, es hacer cenas más ligeras 3 horas antes de dormir para no amanecer inflamado.", icon: "🌙" },
+            COMBINACIONES: { id: "COMBINACIONES", title: "Simplificar Combinaciones", desc: "Estás mezclando demasiadas texturas y nutrientes a la vez. Tu estómago colapsa aunque la comida sea 'sana'. Tu prioridad es usar platos de máximo 3 ingredientes.", icon: "⚖️" },
+            BEBIDAS: { id: "BEBIDAS", title: "Cambiar Bebidas", desc: "Estás apagando tu fuego digestivo o causando fermentación con los líquidos. Tu prioridad es separar líquidos de sólidos o cambiar a infusiones calientes.", icon: "🥤" },
+            HARINAS_LACTEOS: { id: "HARINAS_LACTEOS", title: "Pausa a Harinas/Lácteos", desc: "Tu intestino tiene fricción procesando trigos o lácteos. Tu prioridad es una pausa de 3 días de estos ingredientes y observar si el vientre baja rápidamente.", icon: "🥖" },
+            RITMO_AGUA: { id: "RITMO_AGUA", title: "Mejorar Ritmo", desc: "El problema no es tanto lo que comes, sino CÓMO lo comes. El estrés y tragar aire te inflan como un globo. Tu prioridad es masticar 15 veces cada bocado.", icon: "⏱️" },
+            EXCESO: { id: "EXCESO", title: "Kit Post-Exceso", desc: "Vienes de un pico inflamatorio reciente. Tu cuerpo está saturado. Tu prioridad es darle 24 horas de respiro con caldos, proteínas simples e infusiones.", icon: "🎢" }
+        };
+
+        function App() {
+            const [step, setStep] = useState(0);
+            const [intensity, setIntensity] = useState(5);
+            const [mainFriction, setMainFriction] = useState(null);
+            const [habits, setHabits] = useState({
+                rapido: false,
+                cenaTarde: false,
+                jugos: false,
+                muchasMezclas: false
+            });
+            const [result, setResult] = useState(null);
+
+            const nextStep = () => {
+                if (step === 3) {
+                    processCalculation();
+                } else {
+                    setStep(step + 1);
+                }
+            };
+
+            const toggleHabit = (key) => {
+                setHabits(prev => ({ ...prev, [key]: !prev[key] }));
+            };
+
+            const processCalculation = () => {
+                setStep(4); // Pantalla de Radar
+                
+                setTimeout(() => {
+                    let scores = { CENA: 0, COMBINACIONES: 0, BEBIDAS: 0, HARINAS_LACTEOS: 0, RITMO_AGUA: 0, EXCESO: 0 };
+
+                    if (mainFriction === 'noche') scores.CENA += 3;
+                    if (mainFriction === 'sano') scores.COMBINACIONES += 3;
+                    if (mainFriction === 'harinas') scores.HARINAS_LACTEOS += 3;
+                    if (mainFriction === 'pesado') scores.EXCESO += 3;
+
+                    if (habits.rapido) scores.RITMO_AGUA += 2;
+                    if (habits.cenaTarde) scores.CENA += 2;
+                    if (habits.jugos) scores.BEBIDAS += 2.5;
+                    if (habits.muchasMezclas) scores.COMBINACIONES += 2;
+
+                    let topPriority = "CENA";
+                    let maxScore = -1;
+                    for (const [key, value] of Object.entries(scores)) {
+                        if (value > maxScore) {
+                            maxScore = value;
+                            topPriority = key;
+                        }
+                    }
+
+                    setResult(profiles[topPriority]);
+                    setStep(5);
+                }, 2500);
+            };
+
+            if (step === 0) {
+                return (
+                    <div className="bg-white rounded-[2.5rem] shadow-xl p-8 border border-slate-100 text-center fade-in overflow-hidden relative max-w-[400px] mx-auto">
+                        <div className="absolute inset-0 matrix-bg"></div>
+                        <div className="relative z-10">
+                            <div className="w-20 h-20 bg-violet-50 text-violet-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-violet-100 rotate-3">
+                                <CalculatorIcon />
+                            </div>
+                            <div className="inline-block bg-slate-100 text-slate-500 text-[11px] font-extrabold px-3 py-1 rounded-full mb-3 tracking-wider uppercase">
+                                Algoritmo de Prioridad
+                            </div>
+                            <h1 className="text-3xl font-extrabold text-slate-900 mb-4 tracking-tight leading-tight">Mi Primer Ajuste Digestivo</h1>
+                            <p className="text-slate-500 mb-8 leading-relaxed text-[15px]">El error número 1 es intentar cambiar todo a la vez. Usa esta calculadora para descubrir qué debes ajustar <strong>primero</strong> esta semana.</p>
+                            <button 
+                                onClick={() => setStep(1)}
+                                className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold py-4 rounded-2xl transition-all duration-300 hover:scale-[1.02] active:scale-95 shadow-md flex justify-center items-center gap-2 text-lg"
+                            >
+                                Iniciar Cálculo
+                                <ArrowRightIcon />
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 4) {
+                return (
+                    <div className="bg-white rounded-[2.5rem] shadow-xl p-10 border border-slate-100 text-center fade-in flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden max-w-[400px] mx-auto">
+                        <div className="absolute inset-0 matrix-bg"></div>
+                        
+                        <div className="relative z-10 flex flex-col items-center">
+                            <div className="relative w-28 h-28 mb-8">
+                                <div className="absolute inset-0 border-4 border-violet-50 rounded-full"></div>
+                                <div className="absolute inset-2 border-4 border-violet-100 rounded-full"></div>
+                                <div className="absolute inset-0 border-t-4 border-violet-600 rounded-full radar-spin shadow-[0_0_15px_rgba(124,58,237,0.3)]"></div>
+                                <div className="absolute inset-0 flex items-center justify-center text-violet-600">
+                                    <CalculatorIcon />
+                                </div>
+                            </div>
+
+                            <h2 className="text-xl font-bold text-slate-900 mb-2">Procesando variables...</h2>
+                            <p className="text-violet-500 text-sm font-mono bg-violet-50 px-4 py-1.5 rounded-lg border border-violet-100">Buscando punto de fricción</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (step === 5 && result) {
+                return (
+                    <div className="bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-slate-100 fade-in max-w-[400px] mx-auto">
+                        <div className="bg-[#1e1b4b] px-6 py-10 text-center relative">
+                            <div className="absolute inset-0 matrix-bg opacity-20"></div>
+                            <div className="relative z-10 flex flex-col items-center">
+                                <div className="inline-block bg-white/10 text-violet-200 text-[11px] font-extrabold px-4 py-1.5 rounded-full mb-5 tracking-wider uppercase border border-white/10 backdrop-blur-sm">
+                                    Prioridad Calculada
+                                </div>
+                                <div className="text-7xl mb-4 drop-shadow-2xl animate-bounce" style={{animationDuration: '2s'}}>
+                                    {result.icon}
+                                </div>
+                                <h2 className="text-3xl font-extrabold text-white leading-tight">
+                                    {result.title}
+                                </h2>
+                            </div>
+                        </div>
+                        
+                        <div className="p-6 pt-8 pb-8 bg-white text-center">
+                            <p className="text-slate-600 text-[16px] leading-relaxed mb-6 font-medium text-left px-2">
+                                {result.desc}
+                            </p>
+
+                            <div className="bg-violet-50 rounded-2xl p-4 mb-6 border border-violet-100">
+                                <div className="flex items-center justify-center gap-2 mb-3 text-violet-900 font-bold text-sm">
+                                    <TargetIcon />
+                                    <span>Paso 1 Recomendado:</span>
+                                </div>
+                                <p className="text-sm text-slate-600">Basado en tu algoritmo, usa estas herramientas del Kit para aplicar tu ajuste hoy mismo.</p>
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                <a href="https://drive.google.com/drive/folders/1-6v5k2ILi0AYHLzqKHuQV3PlD1gBqVc9?usp=drive_link" target="_blank" rel="noopener noreferrer" className="w-full bg-[#111827] hover:bg-black text-white font-semibold py-3.5 px-4 rounded-[14px] transition-all duration-200 hover:scale-[1.02] active:scale-95 shadow-md flex justify-between items-center text-[14px] sm:text-[15px]">
+                                    <span className="flex items-center gap-2 text-left"><span className="text-lg shrink-0">🍞</span> Guía Harinas y Lácteos</span>
+                                    <ArrowRightIcon />
+                                </a>
+                                
+                                <a href="https://drive.google.com/drive/folders/1QJJQfCntWc5CYEX8CaSAuCMM91bBV8CQ?usp=sharing" target="_blank" rel="noopener noreferrer" className="w-full bg-violet-600 hover:bg-violet-700 text-white font-semibold py-3.5 px-4 rounded-[14px] transition-all duration-200 hover:scale-[1.02] active:scale-95 shadow-md flex justify-between items-center text-[14px] sm:text-[15px]">
+                                    <span className="flex items-center gap-2 text-left"><span className="text-lg shrink-0">❌</span> Los 10 errores que hinchan más</span>
+                                    <ArrowRightIcon />
+                                </a>
+
+                                <a href="https://drive.google.com/drive/folders/18XcXYlQFNu48hsXVe_6wFbNxiSTFHokp?usp=sharing" target="_blank" rel="noopener noreferrer" className="w-full bg-slate-700 hover:bg-slate-800 text-white font-semibold py-3.5 px-4 rounded-[14px] transition-all duration-200 hover:scale-[1.02] active:scale-95 shadow-md flex justify-between items-center text-[14px] sm:text-[15px]">
+                                    <span className="flex items-center gap-2 text-left"><span className="text-lg shrink-0">🚨</span> Lista Roja de Alimentos</span>
+                                    <ArrowRightIcon />
+                                </a>
+                            </div>
+
+                            <button onClick={() => { setStep(0); setMainFriction(null); setIntensity(5); }} className="text-slate-400 hover:text-slate-600 text-[13px] font-semibold mt-8 transition-colors uppercase tracking-wider">
+                                Volver a Calcular
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            const progress = (step / 3) * 100;
+
+            return (
+                <div className="bg-white rounded-[2.5rem] shadow-xl p-6 sm:p-8 border border-slate-100 fade-in max-w-[400px] mx-auto min-h-[480px] flex flex-col relative overflow-hidden">
+                    <div className="absolute inset-0 matrix-bg"></div>
+                    
+                    <div className="relative z-10 flex-1 flex flex-col">
+                        <div className="mb-8">
+                            <div className="flex justify-between items-center mb-2 text-xs font-bold text-violet-400 uppercase tracking-wider font-mono">
+                                <span>Variable {step}/3</span>
+                                <span>{Math.round(progress)}%</span>
+                            </div>
+                            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                <div className="bg-violet-600 h-1.5 rounded-full transition-all duration-500 ease-out" style={{ width: `${progress}%` }}></div>
+                            </div>
+                        </div>
+
+                        {/* PASO 1 */}
+                        {step === 1 && (
+                            <div className="fade-in flex-1 flex flex-col justify-center">
+                                <h2 className="text-3xl font-extrabold text-slate-900 mb-4 leading-tight">Nivel de molestia</h2>
+                                <p className="text-slate-500 text-[15px] mb-12">Mueve el control para indicar cómo ha estado tu estómago esta semana.</p>
+                                
+                                <div className="mb-12 relative px-2">
+                                    <input 
+                                        type="range" min="1" max="10" 
+                                        value={intensity} 
+                                        onChange={(e) => setIntensity(parseInt(e.target.value))}
+                                    />
+                                    <div className="flex justify-between text-xs font-bold text-slate-400 mt-6 uppercase tracking-wide">
+                                        <span>Leve</span>
+                                        <span className="text-violet-600 text-2xl font-black -mt-2">{intensity}</span>
+                                        <span>Severo</span>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* PASO 2 */}
+                        {step === 2 && (
+                            <div className="fade-in flex-1">
+                                <h2 className="text-2xl font-extrabold text-slate-900 mb-6 leading-tight">¿Qué patrón se repite más?</h2>
+                                <div className="space-y-3">
+                                    {[
+                                        { id: 'noche', label: "Me levanto bien, me inflo en la tarde.", icon: "🌇" },
+                                        { id: 'sano', label: "Incluso comiendo 'sano', me hincho.", icon: "🥗" },
+                                        { id: 'harinas', label: "Me caen mal las harinas o lácteos.", icon: "🧀" },
+                                        { id: 'pesado', label: "Comí pesado y sigo inflamado.", icon: "🍔" }
+                                    ].map(item => (
+                                        <button 
+                                            key={item.id}
+                                            onClick={() => { setMainFriction(item.id); setTimeout(nextStep, 350); }}
+                                            className={`w-full p-4 rounded-2xl border-2 flex items-center transition-all duration-200 text-left
+                                                ${mainFriction === item.id ? 'border-violet-600 bg-violet-50 scale-[0.98]' : 'border-slate-100 bg-white hover:border-violet-200 hover:bg-slate-50'}`}
+                                        >
+                                            <span className="text-3xl mr-4 drop-shadow-sm">{item.icon}</span>
+                                            <span className="font-bold text-slate-700 text-[15px] flex-1 leading-tight">{item.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* PASO 3 */}
+                        {step === 3 && (
+                            <div className="fade-in flex-1">
+                                <h2 className="text-2xl font-extrabold text-slate-900 mb-2 leading-tight">Análisis de Hábitos</h2>
+                                <p className="text-slate-500 text-sm mb-6">Activa las opciones que sueles hacer:</p>
+                                
+                                <div className="space-y-3">
+                                    {[
+                                        { id: 'rapido', label: "Como muy rápido o con estrés" },
+                                        { id: 'cenaTarde', label: "Ceno 1-2 horas antes de dormir" },
+                                        { id: 'jugos', label: "Tomo muchos líquidos al comer" },
+                                        { id: 'muchasMezclas', label: "Mezclo muchos ingredientes a la vez" }
+                                    ].map(item => {
+                                        const isActive = habits[item.id];
+                                        return (
+                                            <div 
+                                                key={item.id}
+                                                onClick={() => toggleHabit(item.id)}
+                                                className={`p-4 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all duration-300
+                                                    ${isActive ? 'border-violet-500 bg-violet-50' : 'border-slate-100 bg-white hover:bg-slate-50'}`}
+                                            >
+                                                <span className={`font-bold text-[14px] w-2/3 ${isActive ? 'text-violet-900' : 'text-slate-600'}`}>{item.label}</span>
+                                                <div className={`w-12 h-6 rounded-full flex items-center transition-colors px-1 shrink-0 ${isActive ? 'bg-violet-600' : 'bg-slate-200'}`}>
+                                                    <div className={`w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform duration-300 ${isActive ? 'translate-x-6' : 'translate-x-0'}`}></div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="pt-6 relative z-10 mt-auto">
+                        <button 
+                            onClick={nextStep}
+                            className="w-full bg-slate-900 hover:bg-black text-white font-bold py-4 rounded-2xl transition-all duration-300 active:scale-95 shadow-md flex justify-center items-center gap-2 text-lg"
+                        >
+                            {step === 3 ? 'Calcular Prioridad' : 'Siguiente'}
+                            <ArrowRightIcon />
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
